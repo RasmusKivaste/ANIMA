@@ -9,7 +9,8 @@
 namespace anima::ui
 {
 
-class StereoMeterComponent : public juce::Component
+class StereoMeterComponent : public juce::Component,
+                             public juce::SettableTooltipClient
 {
 public:
     explicit StereoMeterComponent(juce::String meterTitle)
@@ -188,6 +189,8 @@ private:
 class GainReductionMeterComponent : public juce::Component
 {
 public:
+    GainReductionMeterComponent() = default;
+
     void setGainReductionDb(float grDb, float dtSeconds = 1.0f / 30.0f)
     {
         // Accepts positive or negative GR dB (e.g., 6.0 or -6.0 both represent 6 dB reduction)
