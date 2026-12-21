@@ -18,13 +18,11 @@ struct MorphWeights
     float br = 0.0f;
 };
 
-// 4-Corner Character Morph & Vocal-DNA Adaptive Resolution Engine.
-// Blends any 4 of the 18 factory Vocal Characters via the XY Morph Pad,
-// drives smooth dual-axis morph modulation, and resolves the final clamped
-// ParameterSnapshot fed into AnimaDSPEngine's 7 audio modules.
 class CharacterEngine
 {
 public:
+    static constexpr int kMaxCustomCharacters = 0;
+
     void prepare(double newSampleRate) noexcept
     {
         sampleRate = (newSampleRate > 8000.0) ? newSampleRate : 48000.0;
@@ -55,34 +53,36 @@ public:
         return w;
     }
 
-    // Advance internal Lissajous morph LFO by one audio block and return
-    // the resolved, DNA-adapted ParameterSnapshot for the 7 DSP modules.
-    ParameterSnapshot process(const ParameterSnapshot& userSnap,
-                              const VocalDNA& dna,
-                              int numSamples = 0) noexcept
+    void advanceModulation(int numSamples, float rateHz) noexcept
     {
-        // 1. Advance smooth dual-axis morph modulation LFO
-        if (numSamples > 0 && userSnap.morphModDepth > 0.0005f)
-        {
-            constexpr double twoPi = 6.28318530717958647692;
-            const double rate = static_cast<double>(std::clamp(userSnap.morphModRateHz, 0.05f, 4.0f));
-            const double dt   = static_cast<double>(numSamples) / sampleRate;
+        if (numSamples <= 0)
+            return;
 
-            modPhaseX += twoPi * rate * dt;
-            modPhaseY += twoPi * rate * 1.37 * dt; // irrational ratio avoids rigid circle loops
+        constexpr double twoPi = 6.28318530717958647692;
+        const double rate = static_cast<double>(std::clamp(rateHz, 0.05f, 4.0f));
+        const double dt   = static_cast<double>(numSamples) / sampleRate;
 
-            if (modPhaseX >= twoPi * 1024.0) modPhaseX -= twoPi * 1024.0;
-            if (modPhaseY >= twoPi * 1024.0) modPhaseY -= twoPi * 1024.0;
-        }
+        modPhaseX += twoPi * rate * dt;
+        modPhaseY += twoPi * rate * 1.37 * dt;
 
-        const float modRadius = std::clamp(userSnap.morphModDepth, 0.0f, 1.0f) * 0.22f;
+        if (modPhaseX >= twoPi * 1024.0) modPhaseX -= twoPi * 1024.0;
+        if (modPhaseY >= twoPi * 1024.0) modPhaseY -= twoPi * 1024.0;
+    }
+
+    ParameterSnapshot resolveParameters(const ParameterSnapshot& userSnap,
+                                        float& outEffectiveX,
+                                        float& outEffectiveY,
+                                        const VocalDNA& dna = VocalDNA{}) noexcept
+    {
+        const float modRadius  = std::clamp(userSnap.morphModDepth, 0.0f, 1.0f) * 0.22f;
         const float modOffsetX = (modRadius > 0.0001f) ? (static_cast<float>(std::cos(modPhaseX)) * modRadius) : 0.0f;
         const float modOffsetY = (modRadius > 0.0001f) ? (static_cast<float>(std::sin(modPhaseY)) * modRadius) : 0.0f;
 
-        effectiveX = std::clamp(userSnap.morphX + modOffsetX, 0.0f, 1.0f);
-        effectiveY = std::clamp(userSnap.morphY + modOffsetY, 0.0f, 1.0f);
+        effectiveX    = std::clamp(userSnap.morphX + modOffsetX, 0.0f, 1.0f);
+        effectiveY    = std::clamp(userSnap.morphY + modOffsetY, 0.0f, 1.0f);
+        outEffectiveX = effectiveX;
+        outEffectiveY = effectiveY;
 
-        // 2. Bilinear blend of the 4 corner CharacterProfiles
         currentWeights = computeWeights(effectiveX, effectiveY);
 
         const auto& pTL = getCharacterProfile(userSnap.cornerTL);
@@ -90,15 +90,13 @@ public:
         const auto& pBL = getCharacterProfile(userSnap.cornerBL);
         const auto& pBR = getCharacterProfile(userSnap.cornerBR);
 
-        blendedProfile = blendProfiles(pTL, pTR, pBL, pBR, currentWeights);
+        blendedProfile    = blendProfiles(pTL, pTR, pBL, pBR, currentWeights);
         dominantCharacter = findDominantCharacter(userSnap, currentWeights);
 
-        // 3. Apply character offsets scaled by characterIntensity
         const float intensity = std::clamp(userSnap.characterIntensity, 0.0f, 1.0f);
         if (intensity <= 0.0005f)
             return userSnap;
 
-        // Smooth musical response curve (gentle low end, full authority at top)
         const float k = intensity * (0.65f + 0.35f * intensity);
 
         ParameterSnapshot out = userSnap;
@@ -117,14 +115,14 @@ public:
         out.satDensity   = std::clamp(out.satDensity   + blendedProfile.satDensity   * k,                      0.0f, 1.0f);
         out.satMix       = std::clamp(out.satMix       + blendedProfile.satMix       * k,                      0.0f, 1.0f);
 
-        // Module B: Vocal Tone (with DNA harshness & mud protection)
-        out.toneTilt          = std::clamp(out.toneTilt          + blendedProfile.toneTilt          * k,                        -1.0f, 1.0f);
-        out.toneWarmth        = std::clamp(out.toneWarmth        + blendedProfile.toneWarmth        * k - mudAdapt * 0.14f,     -1.0f, 1.0f);
-        out.toneLowMidClean   = std::clamp(out.toneLowMidClean   + blendedProfile.toneLowMidClean   * k + mudAdapt * 0.25f,      0.0f, 1.0f);
-        out.toneResonanceCtrl = std::clamp(out.toneResonanceCtrl + blendedProfile.toneResonanceCtrl * k + harshAdapt * 0.30f,    0.0f, 1.0f);
-        out.tonePresence      = std::clamp(out.tonePresence      + blendedProfile.tonePresence      * k - harshAdapt * 0.18f,   -1.0f, 1.0f);
-        out.toneAir           = std::clamp(out.toneAir           + blendedProfile.toneAir           * k - sibProtect * 0.22f,   -1.0f, 1.0f);
-        out.toneHarmonicBal   = std::clamp(out.toneHarmonicBal   + blendedProfile.toneHarmonicBal   * k,                        -1.0f, 1.0f);
+        // Module B: Vocal Tone
+        out.toneTilt          = std::clamp(out.toneTilt          + blendedProfile.toneTilt          * k,                      -1.0f, 1.0f);
+        out.toneWarmth        = std::clamp(out.toneWarmth        + blendedProfile.toneWarmth        * k - mudAdapt * 0.14f,   -1.0f, 1.0f);
+        out.toneLowMidClean   = std::clamp(out.toneLowMidClean   + blendedProfile.toneLowMidClean   * k + mudAdapt * 0.25f,    0.0f, 1.0f);
+        out.toneResonanceCtrl = std::clamp(out.toneResonanceCtrl + blendedProfile.toneResonanceCtrl * k + harshAdapt * 0.30f,  0.0f, 1.0f);
+        out.tonePresence      = std::clamp(out.tonePresence      + blendedProfile.tonePresence      * k - harshAdapt * 0.18f, -1.0f, 1.0f);
+        out.toneAir           = std::clamp(out.toneAir           + blendedProfile.toneAir           * k - sibProtect * 0.22f, -1.0f, 1.0f);
+        out.toneHarmonicBal   = std::clamp(out.toneHarmonicBal   + blendedProfile.toneHarmonicBal   * k,                      -1.0f, 1.0f);
 
         // Module C: Formant
         out.formantShift     = std::clamp(out.formantShift     + blendedProfile.formantShift     * k, -1.0f, 1.0f);
@@ -154,7 +152,7 @@ public:
         out.texFilter      = std::clamp(out.texFilter      + blendedProfile.texFilter      * k, -1.0f, 1.0f);
         out.texMix         = std::clamp(out.texMix         + blendedProfile.texMix         * k,  0.0f, 1.0f);
 
-        // Module G: Creative FX (only modulates when Creative FX is enabled)
+        // Module G: Creative FX
         if (out.fxEnabled)
         {
             out.fxAmount = std::clamp(out.fxAmount + blendedProfile.fxAmount * k, 0.0f, 1.0f);
@@ -165,16 +163,28 @@ public:
         return out;
     }
 
+    ParameterSnapshot process(const ParameterSnapshot& userSnap,
+                              const VocalDNA& dna,
+                              int numSamples = 0) noexcept
+    {
+        if (numSamples > 0 && userSnap.morphModDepth > 0.0005f)
+            advanceModulation(numSamples, userSnap.morphModRateHz);
+
+        float ex = userSnap.morphX;
+        float ey = userSnap.morphY;
+        return resolveParameters(userSnap, ex, ey, dna);
+    }
+
     ParameterSnapshot process(const ParameterSnapshot& userSnap, int numSamples = 0) noexcept
     {
         return process(userSnap, VocalDNA{}, numSamples);
     }
 
-    float                   getEffectiveMorphX()    const noexcept { return effectiveX; }
-    float                   getEffectiveMorphY()    const noexcept { return effectiveY; }
-    MorphWeights            getCurrentWeights()     const noexcept { return currentWeights; }
-    CharacterId             getDominantCharacter()  const noexcept { return dominantCharacter; }
-    const CharacterProfile& getBlendedProfile()     const noexcept { return blendedProfile; }
+    float                   getEffectiveMorphX()   const noexcept { return effectiveX; }
+    float                   getEffectiveMorphY()   const noexcept { return effectiveY; }
+    MorphWeights            getCurrentWeights()    const noexcept { return currentWeights; }
+    CharacterId             getDominantCharacter() const noexcept { return dominantCharacter; }
+    const CharacterProfile& getBlendedProfile()    const noexcept { return blendedProfile; }
 
 private:
     static CharacterProfile blendProfiles(const CharacterProfile& tl,
