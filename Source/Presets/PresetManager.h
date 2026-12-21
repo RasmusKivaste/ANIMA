@@ -28,6 +28,12 @@ public:
     int getCurrentIndex() const noexcept { return currentIndex; }
     void setCurrentIndex(int index) noexcept;
 
+    const ParameterSnapshot& loadPresetByIndex(int index)
+    {
+        setCurrentIndex(index);
+        return getCurrentPreset().snapshot;
+    }
+
     const Preset& getPreset(int index) const;
     const Preset& getCurrentPreset() const;
     juce::String  getPresetName(int index) const;
