@@ -70,8 +70,8 @@ public:
 
         if ((controlCounter++ & 15) == 0)
         {
-            const float e1 = 0.5f * (resEnv1[0].get() + resEnv1[numChannels > 1 ? 1 : 0]);
-            const float e2 = 0.5f * (resEnv2[0].get() + resEnv2[numChannels > 1 ? 1 : 0]);
+            const float e1 = 0.5f * (resEnv1[0].get() + resEnv1[numChannels > 1 ? 1 : 0].get());
+            const float e2 = 0.5f * (resEnv2[0].get() + resEnv2[numChannels > 1 ? 1 : 0].get());
             const float cut1Db = -clampf((e1 - 0.045f) * 42.0f * resC, 0.0f, 7.5f * resC);
             const float cut2Db = -clampf((e2 - 0.035f) * 48.0f * resC, 0.0f, 7.5f * resC);
             dynamicReductionDb = 0.5f * (cut1Db + cut2Db);
