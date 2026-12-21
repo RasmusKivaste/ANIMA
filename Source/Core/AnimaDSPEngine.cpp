@@ -160,7 +160,7 @@ void AnimaDSPEngine::processBlock(float* const* channels,
     characterEngine.advanceModulation(numSamples, params.morphModRateHz);
     float effX = params.morphX;
     float effY = params.morphY;
-    const ParameterSnapshot resolved = characterEngine.resolveParameters(params, effX, effY);
+    const ParameterSnapshot resolved = characterEngine.resolveParameters(params, effX, effY, vocalDNA.getDNA());
     applyResolvedSettings(resolved);
 
     float inPkL = 0.0f, inPkR = 0.0f;
@@ -186,7 +186,7 @@ void AnimaDSPEngine::processBlock(float* const* channels,
         inPkR = std::max(inPkR, std::fabs(R));
 
         // Lock-free Vocal DNA analyzer tap on input signal
-        vocalDNA.processSample(chCount > 1 ? 0.5f * (L + R) : L);
+        vocalDNA.analyzeSample(chCount > 1 ? 0.5f * (L + R) : L);
 
         if (active > 1.0e-5f)
         {
@@ -253,7 +253,7 @@ void AnimaDSPEngine::processPreNonlinear(float* const* channels,
     characterEngine.advanceModulation(numSamples, userParams.morphModRateHz);
     float effX = userParams.morphX;
     float effY = userParams.morphY;
-    outResolved = characterEngine.resolveParameters(userParams, effX, effY);
+    outResolved = characterEngine.resolveParameters(userParams, effX, effY, vocalDNA.getDNA());
     applyResolvedSettings(outResolved);
 
     float inPkL = 0.0f, inPkR = 0.0f;
@@ -268,7 +268,7 @@ void AnimaDSPEngine::processPreNonlinear(float* const* channels,
 
         inPkL = std::max(inPkL, std::fabs(L));
         inPkR = std::max(inPkR, std::fabs(R));
-        vocalDNA.processSample(chCount > 1 ? 0.5f * (L + R) : L);
+        vocalDNA.analyzeSample(chCount > 1 ? 0.5f * (L + R) : L);
 
         if (dryL != nullptr) dryL[i] = L;
         if (dryR != nullptr) dryR[i] = R;
