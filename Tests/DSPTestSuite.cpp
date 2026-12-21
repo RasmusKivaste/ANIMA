@@ -97,7 +97,6 @@ bool isInRangeSnapshot(const anima::ParameterSnapshot& s) noexcept
            s.fxPitchSemi >= -12.0f && s.fxPitchSemi <= 12.0f && unit(s.fxMix);
 }
 
-// Adapter probes so DSPTestSuite compiles cleanly across common AnimaDSPEngine signatures
 template <typename Engine>
 void prepareEngine(Engine& eng, double sampleRate, int blockSize)
 {
@@ -125,7 +124,13 @@ bool processEngineBlock(Engine& eng,
                         int numSamples,
                         const anima::ParameterSnapshot& snap)
 {
-    if constexpr (requires { eng.processBlock(left, right, numSamples, snap); })
+    if constexpr (requires { eng.processBlock(static_cast<float* const*>(nullptr), 2, numSamples, snap); })
+    {
+        float* ptrs[2] = { left, right };
+        eng.processBlock(ptrs, 2, numSamples, snap);
+        return true;
+    }
+    else if constexpr (requires { eng.processBlock(left, right, numSamples, snap); })
     {
         eng.processBlock(left, right, numSamples, snap);
         return true;
