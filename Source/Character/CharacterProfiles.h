@@ -1,160 +1,325 @@
-// ==================== Source/Character/VocalDNAAnalyzer.h ====================
+// ==================== Source/Character/CharacterProfiles.h ====================
 #pragma once
 
 #include <algorithm>
-#include <cmath>
+#include <array>
+#include <cstddef>
+#include "../Core/AnimaParameters.h"
 
 namespace anima
 {
 
-// Real-time perceptual traits extracted from the incoming vocal signal.
-struct VocalDNA
+struct CharacterProfile
 {
-    float rmsLevel         = 0.0f;   // 0..1 smoothed linear RMS
-    float rmsDb            = -60.0f; // -60..+6 dB
-    float peakLevel        = 0.0f;   // 0..1 fast peak follower
-    float crestFactor      = 1.0f;   // peak / rms (>= 1.0)
+    CharacterId id      = CharacterId::Warm;
+    const char* name    = "Warm";
+    const char* tagline = "Lush low-mid fullness and smooth harmonic sheen";
 
-    // Normalized 5-band spectral energy ratios (sum ~= 1.0 when active)
-    float lowEnergy        = 0.15f;  // < 240 Hz   (chest / rumble)
-    float lowMidEnergy     = 0.25f;  // 240..650 Hz (mud / warmth)
-    float midEnergy        = 0.30f;  // 650..2400 Hz (core vowel body)
-    float presenceEnergy   = 0.20f;  // 2.4..6.5 kHz (presence / harshness)
-    float airEnergy        = 0.10f;  // > 6.5 kHz  (sibilance / air)
+    SaturationMode preferredSatMode = SaturationMode::Tube;
+    DynamicsMode   preferredDynMode = DynamicsMode::Transparent;
+    CreativeMode   preferredFxMode  = CreativeMode::Off;
 
-    // High-level perceptual traits (0..1)
-    float brightness       = 0.45f;  // Spectral tilt proxy
-    float sibilance        = 0.0f;   // High-band energy + zero-crossing ratio
-    float muddiness        = 0.0f;   // Excess low-mid buildup
-    float harshness        = 0.0f;   // Excess 2.4..6.5 kHz energy
-    float transientDensity = 0.0f;   // Consonant / attack punch
-    float voiceActivity    = 0.0f;   // Smooth 0..1 VAD confidence
+    // Module A: Saturation offsets
+    float satDrive     = 0.0f;
+    float satCharacter = 0.0f;
+    float satWarmth    = 0.0f;
+    float satDensity   = 0.0f;
+    float satMix       = 0.0f;
+
+    // Module B: Vocal Tone offsets
+    float toneTilt          = 0.0f;
+    float toneWarmth        = 0.0f;
+    float toneLowMidClean   = 0.0f;
+    float toneResonanceCtrl = 0.0f;
+    float tonePresence      = 0.0f;
+    float toneAir           = 0.0f;
+    float toneHarmonicBal   = 0.0f;
+
+    // Module C: Formant offsets
+    float formantShift     = 0.0f;
+    float formantBody      = 0.0f;
+    float formantNasal     = 0.0f;
+    float formantThroat    = 0.0f;
+    float formantSynthetic = 0.0f;
+
+    // Module D: Dynamics offsets
+    float dynAmount    = 0.0f;
+    float dynDensity   = 0.0f;
+    float dynTransient = 0.0f;
+    float dynSoftClip  = 0.0f;
+
+    // Module E: Width & Space offsets
+    float widthStereo  = 0.0f;
+    float widthMicro   = 0.0f;
+    float widthRoom    = 0.0f;
+    float widthDoubler = 0.0f;
+    float widthMod     = 0.0f;
+
+    // Module F: Texture offsets
+    float texInstability = 0.0f;
+    float texLoFi        = 0.0f;
+    float texOrganic     = 0.0f;
+    float texRhythm      = 0.0f;
+    float texFilter      = 0.0f;
+    float texMix         = 0.0f;
+
+    // Module G: Creative FX offsets
+    float fxAmount = 0.0f;
+    float fxTone   = 0.0f;
+    float fxMix    = 0.0f;
+
+    // Vocal DNA adaptability
+    float dnaDeHarshSensitivity = 0.35f;
+    float dnaDeMudSensitivity   = 0.30f;
+    float dnaAirProtect         = 0.30f;
 };
 
-// Lock-free, allocation-free, pure C++20 real-time vocal feature analyzer.
-class VocalDNAAnalyzer
+inline constexpr std::array<CharacterProfile, kNumFactoryCharacters> kFactoryCharacterProfiles = {{
+    // 0: Warm
+    {
+        CharacterId::Warm, "Warm", "Rich even harmonics and comforting chest body",
+        SaturationMode::Tube, DynamicsMode::Transparent, CreativeMode::Off,
+        0.16f,  0.10f,  0.34f,  0.18f,  0.12f,
+       -0.14f,  0.38f,  0.05f,  0.18f, -0.05f, -0.04f,  0.22f,
+       -0.04f,  0.24f, -0.08f,  0.04f,  0.00f,
+        0.08f,  0.18f, -0.08f,  0.06f,
+        0.04f,  0.08f,  0.10f,  0.00f,  0.04f,
+        0.04f,  0.00f,  0.12f,  0.00f, -0.08f,  0.06f,
+        0.00f, -0.10f,  0.00f,
+        0.45f,  0.20f,  0.35f
+    },
+    // 1: Dark
+    {
+        CharacterId::Dark, "Dark", "Velvet shadow, rolled highs, and weighted lows",
+        SaturationMode::Tape, DynamicsMode::Character, CreativeMode::Off,
+        0.20f, -0.15f,  0.42f,  0.24f,  0.16f,
+       -0.46f,  0.36f, -0.08f,  0.28f, -0.26f, -0.40f, -0.18f,
+       -0.14f,  0.32f, -0.12f,  0.12f,  0.00f,
+        0.14f,  0.22f, -0.18f,  0.12f,
+        0.06f,  0.08f,  0.18f,  0.00f,  0.06f,
+        0.10f,  0.06f,  0.16f,  0.00f, -0.34f,  0.14f,
+        0.08f, -0.25f,  0.04f,
+        0.55f,  0.18f,  0.50f
+    },
+    // 2: Bright
+    {
+        CharacterId::Bright, "Bright", "Crisp forward articulation and glassy sheen",
+        SaturationMode::SoftClip, DynamicsMode::Transparent, CreativeMode::Off,
+        0.08f,  0.26f, -0.16f,  0.06f,  0.04f,
+        0.36f, -0.12f,  0.26f,  0.24f,  0.36f,  0.38f,  0.28f,
+        0.06f, -0.08f,  0.04f,  0.00f,  0.05f,
+        0.14f,  0.10f,  0.16f,  0.06f,
+        0.12f,  0.14f,  0.04f,  0.00f,  0.04f,
+        0.00f,  0.00f, -0.04f,  0.00f,  0.16f, -0.08f,
+        0.04f,  0.22f,  0.00f,
+        0.55f,  0.45f,  0.60f
+    },
+    // 3: Airy
+    {
+        CharacterId::Airy, "Airy", "Featherlight top-end halo and open breath",
+        SaturationMode::Tube, DynamicsMode::Transparent, CreativeMode::Off,
+        0.04f,  0.18f, -0.08f, -0.04f, -0.06f,
+        0.26f, -0.16f,  0.30f,  0.26f,  0.12f,  0.56f,  0.32f,
+        0.08f, -0.14f, -0.06f,  0.00f,  0.06f,
+        0.06f,  0.12f, -0.06f, -0.04f,
+        0.28f,  0.32f,  0.26f,  0.12f,  0.18f,
+        0.02f,  0.00f,  0.04f,  0.00f,  0.20f, -0.06f,
+        0.00f,  0.28f,  0.00f,
+        0.50f,  0.50f,  0.65f
+    },
+    // 4: Aggressive
+    {
+        CharacterId::Aggressive, "Aggressive", "Snarling midrange bite and hard-hitting punch",
+        SaturationMode::HardClip, DynamicsMode::Character, CreativeMode::Distortion,
+        0.48f,  0.38f, -0.08f,  0.36f,  0.28f,
+        0.24f,  0.06f,  0.24f, -0.08f,  0.48f,  0.14f,  0.34f,
+       -0.04f,  0.10f,  0.16f,  0.36f,  0.04f,
+        0.38f,  0.28f,  0.40f,  0.42f,
+        0.06f,  0.06f, -0.04f,  0.04f,  0.00f,
+        0.04f,  0.06f,  0.14f,  0.00f,  0.12f,  0.08f,
+        0.38f,  0.18f,  0.22f,
+        0.20f,  0.40f,  0.25f
+    },
+    // 5: Smooth
+    {
+        CharacterId::Smooth, "Smooth", "Silky transient polish and controlled resonance",
+        SaturationMode::Tube, DynamicsMode::Transparent, CreativeMode::Off,
+        0.10f,  0.04f,  0.24f,  0.14f,  0.06f,
+       -0.04f,  0.18f,  0.18f,  0.44f, -0.08f,  0.16f,  0.10f,
+        0.00f,  0.12f, -0.18f,  0.00f,  0.00f,
+        0.18f,  0.26f, -0.26f,  0.08f,
+        0.14f,  0.18f,  0.16f,  0.04f,  0.12f,
+        0.00f,  0.00f,  0.04f,  0.00f, -0.06f, -0.06f,
+        0.00f,  0.00f,  0.00f,
+        0.65f,  0.35f,  0.45f
+    },
+    // 6: Vintage
+    {
+        CharacterId::Vintage, "Vintage", "Classic tape saturation, focused mids, and soft drift",
+        SaturationMode::Tape, DynamicsMode::Character, CreativeMode::Off,
+        0.30f,  0.16f,  0.40f,  0.28f,  0.22f,
+       -0.26f,  0.28f,  0.14f,  0.16f,  0.06f, -0.28f, -0.10f,
+       -0.04f,  0.16f,  0.08f,  0.08f,  0.00f,
+        0.22f,  0.28f, -0.14f,  0.20f,
+       -0.08f, -0.04f,  0.18f,  0.00f,  0.08f,
+        0.28f,  0.22f,  0.28f,  0.00f, -0.24f,  0.24f,
+        0.12f, -0.12f,  0.08f,
+        0.40f,  0.30f,  0.35f
+    },
+    // 7: Analog
+    {
+        CharacterId::Analog, "Analog", "Console transformer heft and organic micro-movement",
+        SaturationMode::Analog, DynamicsMode::Character, CreativeMode::Off,
+        0.24f,  0.22f,  0.32f,  0.30f,  0.18f,
+       -0.08f,  0.26f,  0.12f,  0.22f,  0.08f,  0.04f,  0.18f,
+       -0.02f,  0.14f, -0.04f,  0.06f,  0.00f,
+        0.16f,  0.24f,  0.06f,  0.16f,
+        0.08f,  0.10f,  0.10f,  0.00f,  0.06f,
+        0.12f,  0.04f,  0.24f,  0.00f, -0.08f,  0.14f,
+        0.04f, -0.04f,  0.00f,
+        0.40f,  0.28f,  0.30f
+    },
+    // 8: Metallic
+    {
+        CharacterId::Metallic, "Metallic", "Cold harmonic edge, synthetic sheen, and tight ring",
+        SaturationMode::Asymmetric, DynamicsMode::Character, CreativeMode::Resonator,
+        0.32f,  0.44f, -0.24f,  0.22f,  0.20f,
+        0.34f, -0.24f,  0.28f, -0.12f,  0.42f,  0.28f,  0.40f,
+        0.14f, -0.20f,  0.26f,  0.18f,  0.42f,
+        0.24f,  0.16f,  0.26f,  0.24f,
+        0.22f,  0.24f,  0.14f,  0.10f,  0.18f,
+        0.06f,  0.08f,  0.04f,  0.08f,  0.24f,  0.12f,
+        0.42f,  0.24f,  0.24f,
+        0.35f,  0.45f,  0.40f
+    },
+    // 9: Radio
+    {
+        CharacterId::Radio, "Radio", "Band-limited broadcast midrange and leveled presence",
+        SaturationMode::Asymmetric, DynamicsMode::Character, CreativeMode::Radio,
+        0.30f,  0.28f, -0.10f,  0.26f,  0.22f,
+        0.08f, -0.34f,  0.54f,  0.04f,  0.48f, -0.46f, -0.22f,
+        0.06f, -0.26f,  0.38f,  0.14f,  0.08f,
+        0.38f,  0.34f,  0.12f,  0.30f,
+       -0.18f, -0.18f, -0.06f, -0.08f, -0.06f,
+        0.10f,  0.24f,  0.16f,  0.00f,  0.34f,  0.22f,
+        0.46f,  0.06f,  0.36f,
+        0.25f,  0.50f,  0.20f
+    },
+    // 10: Dreamy
+    {
+        CharacterId::Dreamy, "Dreamy", "Lush diffused room bloom, soft attacks, and drifting chorus",
+        SaturationMode::Tube, DynamicsMode::Transparent, CreativeMode::PitchLayer,
+        0.08f,  0.06f,  0.20f,  0.08f,  0.04f,
+        0.06f,  0.12f,  0.16f,  0.34f, -0.14f,  0.42f,  0.16f,
+        0.04f,  0.06f, -0.14f,  0.00f,  0.10f,
+        0.10f,  0.20f, -0.30f,  0.00f,
+        0.46f,  0.42f,  0.52f,  0.30f,  0.40f,
+        0.16f,  0.04f,  0.14f,  0.06f, -0.10f,  0.12f,
+        0.18f,  0.20f,  0.14f,
+        0.55f,  0.35f,  0.45f
+    },
+    // 11: Intimate
+    {
+        CharacterId::Intimate, "Intimate", "Whisper-close studio proximity with gentle glue",
+        SaturationMode::Analog, DynamicsMode::Transparent, CreativeMode::Off,
+        0.10f,  0.06f,  0.24f,  0.12f,  0.06f,
+       -0.04f,  0.22f,  0.18f,  0.30f,  0.14f,  0.26f,  0.12f,
+       -0.02f,  0.18f, -0.12f,  0.04f,  0.00f,
+        0.14f,  0.30f, -0.14f,  0.04f,
+       -0.06f,  0.04f, -0.06f,  0.00f,  0.02f,
+        0.02f,  0.00f,  0.08f,  0.00f, -0.04f,  0.02f,
+        0.00f,  0.00f,  0.00f,
+        0.50f,  0.35f,  0.40f
+    },
+    // 12: Powerful
+    {
+        CharacterId::Powerful, "Powerful", "Commanding transformer weight and dense front-row punch",
+        SaturationMode::Transformer, DynamicsMode::Character, CreativeMode::Off,
+        0.28f,  0.20f,  0.24f,  0.38f,  0.20f,
+        0.10f,  0.24f,  0.26f,  0.22f,  0.30f,  0.18f,  0.22f,
+       -0.08f,  0.28f, -0.06f,  0.18f,  0.00f,
+        0.36f,  0.36f,  0.28f,  0.28f,
+        0.14f,  0.16f,  0.08f,  0.06f,  0.04f,
+        0.00f,  0.00f,  0.06f,  0.00f,  0.00f,  0.00f,
+        0.10f,  0.00f,  0.06f,
+        0.40f,  0.40f,  0.35f
+    },
+    // 13: Gritty
+    {
+        CharacterId::Gritty, "Gritty", "Textured harmonic teeth, raw throat growl, and edge",
+        SaturationMode::Asymmetric, DynamicsMode::Character, CreativeMode::Distortion,
+        0.42f,  0.34f,  0.12f,  0.32f,  0.26f,
+        0.12f,  0.10f,  0.18f, -0.04f,  0.34f,  0.04f,  0.26f,
+       -0.06f,  0.14f,  0.14f,  0.32f,  0.04f,
+        0.28f,  0.24f,  0.24f,  0.34f,
+        0.04f,  0.06f,  0.02f,  0.00f,  0.02f,
+        0.12f,  0.18f,  0.28f,  0.00f,  0.04f,  0.18f,
+        0.30f,  0.10f,  0.18f,
+        0.25f,  0.35f,  0.25f
+    },
+    // 14: Lo-Fi
+    {
+        CharacterId::LoFi, "Lo-Fi", "Dusty cassette wobble, mellow top rolloff, and micro-grit",
+        SaturationMode::Tape, DynamicsMode::Character, CreativeMode::BitCrush,
+        0.32f,  0.12f,  0.30f,  0.20f,  0.22f,
+       -0.38f,  0.18f,  0.12f,  0.10f, -0.10f, -0.46f, -0.22f,
+       -0.04f,  0.08f,  0.14f,  0.06f,  0.06f,
+        0.24f,  0.22f, -0.16f,  0.22f,
+       -0.06f,  0.02f,  0.16f,  0.00f,  0.14f,
+        0.46f,  0.50f,  0.34f,  0.06f, -0.40f,  0.36f,
+        0.34f, -0.14f,  0.24f,
+        0.35f,  0.30f,  0.25f
+    },
+    // 15: Cinematic
+    {
+        CharacterId::Cinematic, "Cinematic", "Widescreen depth, luminous air, and dramatic scale",
+        SaturationMode::Transformer, DynamicsMode::Transparent, CreativeMode::PitchLayer,
+        0.14f,  0.12f,  0.22f,  0.22f,  0.10f,
+        0.08f,  0.20f,  0.22f,  0.32f,  0.12f,  0.40f,  0.20f,
+       -0.06f,  0.22f, -0.14f,  0.06f,  0.04f,
+        0.20f,  0.24f,  0.04f,  0.10f,
+        0.48f,  0.44f,  0.56f,  0.24f,  0.26f,
+        0.06f,  0.00f,  0.12f,  0.00f, -0.04f,  0.08f,
+        0.20f,  0.10f,  0.14f,
+        0.50f,  0.40f,  0.45f
+    },
+    // 16: Futuristic
+    {
+        CharacterId::Futuristic, "Futuristic", "Hyper-sculpted formant sheen and crisp digital gloss",
+        SaturationMode::SoftClip, DynamicsMode::Character, CreativeMode::Glitch,
+        0.22f,  0.36f, -0.18f,  0.18f,  0.16f,
+        0.32f, -0.18f,  0.34f,  0.18f,  0.34f,  0.46f,  0.38f,
+        0.24f, -0.16f,  0.10f,  0.06f,  0.52f,
+        0.28f,  0.24f,  0.22f,  0.22f,
+        0.34f,  0.36f,  0.18f,  0.22f,  0.28f,
+        0.04f,  0.06f,  0.02f,  0.18f,  0.22f,  0.12f,
+        0.36f,  0.22f,  0.24f,
+        0.45f,  0.50f,  0.50f
+    },
+    // 17: Hypnotic
+    {
+        CharacterId::Hypnotic, "Hypnotic", "Evolving rhythmic pulse, swaying motion, and trance space",
+        SaturationMode::Tube, DynamicsMode::Transparent, CreativeMode::Resonator,
+        0.16f,  0.18f,  0.14f,  0.16f,  0.12f,
+       -0.02f,  0.14f,  0.20f,  0.26f,  0.02f,  0.24f,  0.14f,
+        0.06f,  0.08f, -0.04f,  0.06f,  0.24f,
+        0.16f,  0.22f, -0.10f,  0.10f,
+        0.40f,  0.38f,  0.42f,  0.26f,  0.46f,
+        0.20f,  0.06f,  0.18f,  0.38f, -0.06f,  0.26f,
+        0.26f,  0.12f,  0.18f,
+        0.45f,  0.35f,  0.40f
+    }
+}};
+
+inline const CharacterProfile& getCharacterProfile(int index) noexcept
 {
-public:
-    void prepare(double newSampleRate) noexcept
-    {
-        sampleRate = (newSampleRate > 8000.0) ? newSampleRate : 48000.0;
+    const auto safe = std::clamp(index, 0, kNumFactoryCharacters - 1);
+    return kFactoryCharacterProfiles[static_cast<std::size_t>(safe)];
+}
 
-        // One-pole crossover coefficients for 5-band split
-        cLow    = calcOnePoleCoeff(240.0);
-        cLowMid = calcOnePoleCoeff(650.0);
-        cMid    = calcOnePoleCoeff(2400.0);
-        cPres   = calcOnePoleCoeff(6500.0);
+inline const CharacterProfile& getCharacterProfile(CharacterId id) noexcept
+{
+    return getCharacterProfile(static_cast<int>(id));
+}
 
-        // Envelope time constants
-        fastAtk = calcTimeCoeff(0.004);  // 4 ms
-        fastRel = calcTimeCoeff(0.045);  // 45 ms
-        slowEnv = calcTimeCoeff(0.140);  // 140 ms
-        bandEnv = calcTimeCoeff(0.085);  // 85 ms
-        vadAtk  = calcTimeCoeff(0.012);  // 12 ms
-        vadRel  = calcTimeCoeff(0.180);  // 180 ms
-
-        reset();
-    }
-
-    void reset() noexcept
-    {
-        lpLow = lpLowMid = lpMid = lpPres = 0.0f;
-        envLow = envLowMid = envMid = envPres = envAir = 0.0f;
-        rmsSq = 0.0f;
-        fastPeak = 0.0f;
-        slowRms = 0.0f;
-        zcrSmooth = 0.0f;
-        prevSample = 0.0f;
-        vadSmooth = 0.0f;
-        dna = VocalDNA{};
-    }
-
-    void analyzeSample(float sampleMono) noexcept
-    {
-        // Flush denormals
-        const float x = (std::abs(sampleMono) < 1.0e-18f) ? 0.0f : sampleMono;
-        const float absX = std::abs(x);
-
-        // 1. Fast peak & smoothed RMS
-        const float peakCoeff = (absX > fastPeak) ? fastAtk : fastRel;
-        fastPeak += peakCoeff * (absX - fastPeak);
-
-        rmsSq += slowEnv * (x * x - rmsSq);
-        const float rms = std::sqrt(std::max(0.0f, rmsSq));
-        slowRms += slowEnv * (rms - slowRms);
-
-        // 2. Smooth Voice Activity Detection (-48 dB threshold)
-        const float vadTarget = (rms > 0.004f) ? 1.0f : 0.0f;
-        const float vadCoeff  = (vadTarget > vadSmooth) ? vadAtk : vadRel;
-        vadSmooth += vadCoeff * (vadTarget - vadSmooth);
-
-        // 3. Cascaded 1-pole crossover into 5 vocal bands
-        lpLow    += cLow    * (x - lpLow);
-        lpLowMid += cLowMid * (x - lpLowMid);
-        lpMid    += cMid    * (x - lpMid);
-        lpPres   += cPres   * (x - lpPres);
-
-        const float bLow    = lpLow;
-        const float bLowMid = lpLowMid - lpLow;
-        const float bMid    = lpMid    - lpLowMid;
-        const float bPres   = lpPres   - lpMid;
-        const float bAir    = x        - lpPres;
-
-        envLow    += bandEnv * (bLow    * bLow    - envLow);
-        envLowMid += bandEnv * (bLowMid * bLowMid - envLowMid);
-        envMid    += bandEnv * (bMid    * bMid    - envMid);
-        envPres   += bandEnv * (bPres   * bPres   - envPres);
-        envAir    += bandEnv * (bAir    * bAir    - envAir);
-
-        // 4. Zero-crossing rate proxy for fricatives / sibilance
-        const float crossed = ((x >= 0.0f && prevSample < 0.0f) || (x < 0.0f && prevSample >= 0.0f)) ? 1.0f : 0.0f;
-        prevSample = x;
-        zcrSmooth += bandEnv * (crossed - zcrSmooth);
-
-        // 5. Update perceptual feature snapshot (decimated slightly via cheap math)
-        const float totalBand = envLow + envLowMid + envMid + envPres + envAir + 1.0e-12f;
-        const float rLow    = envLow    / totalBand;
-        const float rLowMid = envLowMid / totalBand;
-        const float rMid    = envMid    / totalBand;
-        const float rPres   = envPres   / totalBand;
-        const float rAir    = envAir    / totalBand;
-
-        dna.rmsLevel      = std::clamp(rms, 0.0f, 4.0f);
-        dna.rmsDb         = (rms > 1.0e-5f) ? std::clamp(20.0f * std::log10(rms), -60.0f, 6.0f) : -60.0f;
-        dna.peakLevel     = std::clamp(fastPeak, 0.0f, 4.0f);
-        dna.crestFactor   = std::clamp(fastPeak / (slowRms + 1.0e-4f), 1.0f, 12.0f);
-        dna.voiceActivity = std::clamp(vadSmooth, 0.0f, 1.0f);
-
-        // Blend toward neutral spectral ratios during silence so DSP does not drift on noise
-        const float v = dna.voiceActivity;
-        dna.lowEnergy      = lerp(0.15f, rLow,    v);
-        dna.lowMidEnergy   = lerp(0.25f, rLowMid, v);
-        dna.midEnergy      = lerp(0.30f, rMid,    v);
-        dna.presenceEnergy = lerp(0.20f, rPres,   v);
-        dna.airEnergy      = lerp(0.10f, rAir,    v);
-
-        const float rawBright = std::clamp(0.15f * dna.midEnergy + 0.85f * dna.presenceEnergy + 1.60f * dna.airEnergy, 0.0f, 1.0f);
-        dna.brightness = rawBright;
-
-        // Sibilance: combination of >6.5 kHz ratio and elevated ZCR (normalized to 48 kHz)
-        const float zcrNorm = std::clamp(zcrSmooth * static_cast<float>(sampleRate / 48000.0) * 3.2f, 0.0f, 1.0f);
-        dna.sibilance = std::clamp(v * (dna.airEnergy * 2.2f + zcrNorm * 0.45f), 0.0f, 1.0f);
-
-        // Muddiness: excess low-mid buildup relative to vocal core
-        dna.muddiness = std::clamp(v * std::max(0.0f, (dna.lowMidEnergy - 0.24f) * 2.8f), 0.0f, 1.0f);
-
-        // Harshness: concentrated 2.4..6.5 kHz spike
-        dna.harshness = std::clamp(v * std::max(0.0f, (dna.presenceEnergy - 0.22f) * 3.0f), 0.0f, 1.0f);
-
-        // Transient density from peak-to-RMS delta
-        dna.transientDensity = std::clamp(v * (dna.crestFactor - 1.4f) * 0.22f, 0.0f, 1.0f);
-    }
-
-    void analyzeSample(float sampleL, float sampleR) noexcept
-    {
-        analyzeSample(0.5f * (sampleL + sampleR));
-    }
-
-    void analyzeBlock(const float* left, const float* right, int numSamples) noexcept
-    {
-        if (left == nullptr || numSamples <= 0)
+} // namespace anima
