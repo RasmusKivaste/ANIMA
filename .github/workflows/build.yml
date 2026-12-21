@@ -1,0 +1,57 @@
+name: Build ANIMA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build (${{ matrix.os_name }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os_name: Windows
+            runner: windows-latest
+          - os_name: macOS
+            runner: macos-latest
+          - os_name: Linux
+            runner: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux JUCE dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libasound2-dev libfreetype-dev libfontconfig1-dev \
+            libgl1-mesa-dev libx11-dev libxcomposite-dev \
+            libxcursor-dev libxext-dev libxinerama-dev \
+            libxrandr-dev libxrender-dev
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DANIMA_BUILD_TESTS=ON
+
+      - name: Build ANIMA (VST3, Standalone, Tests)
+        run: cmake --build build --config Release --parallel
+
+      - name: Run DSP Verification Tests (Windows)
+        if: runner.os == 'Windows'
+        run: .\build\Release\AnimaDSPTests.exe
+
+      - name: Run DSP Verification Tests (macOS / Linux)
+        if: runner.os != 'Windows'
+        run: ./build/AnimaDSPTests
+
+      - name: Upload VST3 & Standalone Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ANIMA-${{ matrix.os_name }}
+          path: |
+            build/ANIMA_artefacts/Release/VST3/
+            build/ANIMA_artefacts/Release/Standalone/
