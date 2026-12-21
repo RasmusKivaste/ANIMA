@@ -6,8 +6,7 @@ AnimaAudioProcessor::AnimaAudioProcessor()
     : AudioProcessor(BusesProperties()
           .withInput("Input", juce::AudioChannelSet::stereo(), true)
           .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts(*this, &undoManager, "ANIMA_STATE", createParameterLayout()),
-      presetManager(apvts)
+      apvts(*this, &undoManager, "ANIMA_STATE", createParameterLayout())
 {
 }
 
